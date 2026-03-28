@@ -1,0 +1,19 @@
+{
+  "name": "dance-agent-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test",
+    "dev": "node --experimental-strip-types src/server.ts",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.6.0",
+    "node-mocks-http": "^1.17.2",
+    "typescript": "^5.9.3"
+  }
+}
