@@ -5,8 +5,9 @@ import { JobQueue } from "./jobs/jobQueue.ts";
 import { JobStore } from "./jobs/jobStore.ts";
 import { createJobsRouter } from "./routes/jobs.ts";
 import { createProcessRouter } from "./routes/process.ts";
+import { attachJobWebSocketServer } from "./ws.ts";
 
-export const createApp = () => {
+export const createServerContext = () => {
   const app = express();
   const jobStore = new JobStore();
   const jobQueue = new JobQueue(jobStore);
@@ -24,12 +25,22 @@ export const createApp = () => {
     res.status(404).json({ error: "Not found" });
   });
 
-  return app;
+  return {
+    app,
+    jobQueue,
+    attachWebSocketServer(server: http.Server) {
+      return attachJobWebSocketServer(server, jobQueue);
+    },
+  };
 };
 
+export const createApp = () => createServerContext().app;
+
 const start = () => {
-  const app = createApp();
-  const server = http.createServer(app);
+  const context = createServerContext();
+  const server = http.createServer(context.app);
+
+  context.attachWebSocketServer(server);
 
   server.listen(config.port, () => {
     process.stdout.write("DanceAgent AI backend listening\n");
