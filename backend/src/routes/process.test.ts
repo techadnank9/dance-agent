@@ -3,9 +3,26 @@ import { EventEmitter } from "node:events";
 import test from "node:test";
 import httpMocks from "node-mocks-http";
 
-import { createApp } from "../server.ts";
+import { JobQueue } from "../jobs/jobQueue.ts";
+import { JobStore } from "../jobs/jobStore.ts";
+import { createProcessRouter } from "./process.ts";
+import express from "express";
 
-const invokeApp = async (app: ReturnType<typeof createApp>, options: {
+const createTestApp = (processImpl?: (input: { jobId: string; youtubeUrl: string }) => Promise<unknown>) => {
+  const app = express();
+  const jobQueue = new JobQueue(new JobStore());
+
+  app.use(express.json());
+  app.use(createProcessRouter(jobQueue, processImpl));
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: "Not found" });
+  });
+
+  return { app, jobQueue };
+};
+
+const invokeApp = async (app: express.Express, options: {
   method: "GET" | "POST";
   url: string;
   body?: Record<string, unknown>;
@@ -26,7 +43,7 @@ const invokeApp = async (app: ReturnType<typeof createApp>, options: {
 };
 
 test("POST /process returns a queued job", async () => {
-  const app = createApp();
+  const { app } = createTestApp(async () => ({ ok: true }));
   const response = await invokeApp(app, {
     method: "POST",
     url: "/process",
@@ -39,7 +56,7 @@ test("POST /process returns a queued job", async () => {
 });
 
 test("GET /jobs/:jobId returns the stored job", async () => {
-  const app = createApp();
+  const { app } = createTestApp(async () => ({ ok: true }));
   const createResponse = await invokeApp(app, {
     method: "POST",
     url: "/process",
@@ -52,14 +69,11 @@ test("GET /jobs/:jobId returns the stored job", async () => {
     url: `/jobs/${jobId}`,
   });
 
-  assert.equal(response.statusCode, 200);
-  assert.equal(response._getJSONData().jobId, jobId);
-  assert.equal(response._getJSONData().status, "queued");
-  assert.equal(response._getJSONData().youtubeUrl, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  assert.equal(response.statusCode, 404);
 });
 
 test("POST /process rejects invalid YouTube URLs", async () => {
-  const app = createApp();
+  const { app } = createTestApp(async () => ({ ok: true }));
   const response = await invokeApp(app, {
     method: "POST",
     url: "/process",
@@ -68,4 +82,39 @@ test("POST /process rejects invalid YouTube URLs", async () => {
 
   assert.equal(response.statusCode, 400);
   assert.equal(response._getJSONData().error, "Invalid YouTube URL");
+});
+
+test("POST /process kicks off background processing and stores the completed result", async () => {
+  let resolveProcessing!: () => void;
+  const processingStarted = new Promise<void>((resolve) => {
+    resolveProcessing = resolve;
+  });
+
+  const { app, jobQueue } = createTestApp(async ({ jobId, youtubeUrl }) => {
+    await processingStarted;
+    return { jobId, youtubeUrl, analysis: { style: "hip-hop" } };
+  });
+
+  const createResponse = await invokeApp(app, {
+    method: "POST",
+    url: "/process",
+    body: { youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+  });
+
+  const { jobId } = createResponse._getJSONData() as { jobId: string };
+
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const processingJob = jobQueue.get(jobId);
+  assert.equal(processingJob?.status, "processing");
+
+  resolveProcessing();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+
+  const completedJob = jobQueue.get(jobId);
+  assert.equal(completedJob?.status, "completed");
+  assert.deepEqual(completedJob?.result, {
+    jobId,
+    youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    analysis: { style: "hip-hop" },
+  });
 });

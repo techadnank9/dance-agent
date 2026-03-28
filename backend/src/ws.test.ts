@@ -23,9 +23,13 @@ test("websocket clients receive job updates", () => {
   const job = context.jobQueue.enqueue("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
   context.jobQueue.appendLog(job.jobId, "Analyzing dance using Kimi...");
 
-  assert.equal(messages.length, 1);
+  assert.equal(messages.length, 2);
 
-  const message = JSON.parse(messages[0]);
+  const queuedMessage = JSON.parse(messages[0]);
+  const message = JSON.parse(messages[1]);
+
+  assert.equal(queuedMessage.message, "Job queued");
+  assert.equal(queuedMessage.status, "queued");
 
   assert.equal(message.type, "job:update");
   assert.equal(message.jobId, job.jobId);

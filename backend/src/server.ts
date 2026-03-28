@@ -3,6 +3,7 @@ import express from "express";
 import { config } from "./config.ts";
 import { JobQueue } from "./jobs/jobQueue.ts";
 import { JobStore } from "./jobs/jobStore.ts";
+import { processDance } from "./processDance.ts";
 import { createJobsRouter } from "./routes/jobs.ts";
 import { createProcessRouter } from "./routes/process.ts";
 import { attachJobWebSocketServer } from "./ws.ts";
@@ -18,7 +19,7 @@ export const createServerContext = () => {
     res.status(200).json({ ok: true });
   });
 
-  app.use(createProcessRouter(jobQueue));
+  app.use(createProcessRouter(jobQueue, processDance));
   app.use(createJobsRouter(jobQueue));
 
   app.use((_req, res) => {

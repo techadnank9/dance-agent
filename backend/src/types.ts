@@ -1,4 +1,8 @@
-export type JobStatus = "queued";
+export type JobStatus =
+  | "queued"
+  | "processing"
+  | "completed"
+  | "failed";
 
 export type JobRecord = {
   jobId: string;
@@ -6,4 +10,7 @@ export type JobRecord = {
   status: JobStatus;
   logs: string[];
   createdAt: string;
+  updatedAt: string;
+  result?: unknown;
+  error?: string;
 };
