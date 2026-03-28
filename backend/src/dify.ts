@@ -1,5 +1,4 @@
 import { parseDanceAnalysis, type DanceAnalysis } from "./services/analysisSchema.ts";
-import { loadGmiConfig, type GmiConfig } from "./services/gmi.ts";
 
 export type { DanceAnalysis } from "./services/analysisSchema.ts";
 
@@ -20,7 +19,6 @@ export type DifyConfig = {
   baseUrl: string;
   apiKey: string;
   user: string;
-  gmi?: Pick<GmiConfig, "baseUrl" | "model">;
 };
 
 export type DifyWorkflowRequest = {
@@ -28,24 +26,9 @@ export type DifyWorkflowRequest = {
   init: RequestInit;
 };
 
-export const buildAnalysisConfig = (env: NodeJS.ProcessEnv = process.env): DifyConfig => {
-  const dify = loadDifyConfig(env);
+export const buildAnalysisConfig = (env: NodeJS.ProcessEnv = process.env): DifyConfig => loadDifyConfig(env);
 
-  try {
-    const gmi = loadGmiConfig(env);
-    return {
-      ...dify,
-      gmi: {
-        baseUrl: gmi.baseUrl,
-        model: gmi.model,
-      },
-    };
-  } catch {
-    return dify;
-  }
-};
-
-const normalizeBaseUrl = (value: string) => value.replace(/\/$/, "");
+const normalizeBaseUrl = (value: string) => value.replace(/\/v1\/?$/, "").replace(/\/$/, "");
 
 const isNonEmptyString = (value: unknown): value is string => {
   return typeof value === "string" && value.trim().length > 0;
@@ -80,9 +63,8 @@ export const buildDifyWorkflowRequest = (
     response_mode: "blocking",
     user: config.user,
     inputs: {
-      video_metadata: videoMetadata,
-      similar_memories: similarMemories,
-      reasoning_model: config.gmi ?? null,
+      video_metadata: JSON.stringify(videoMetadata),
+      similar_memories: JSON.stringify(similarMemories),
     },
   };
 
@@ -161,7 +143,9 @@ export const requestDanceAnalysis = async (
   const response = await fetchImpl(request.url, request.init);
 
   if (!response.ok) {
-    throw new Error(`Dify workflow request failed with status ${response.status}`);
+    const responseText = await response.text().catch(() => "");
+    const suffix = isNonEmptyString(responseText) ? `: ${responseText}` : "";
+    throw new Error(`Dify workflow request failed with status ${response.status}${suffix}`);
   }
 
   const payload = (await response.json()) as unknown;

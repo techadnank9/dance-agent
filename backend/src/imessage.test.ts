@@ -64,8 +64,8 @@ test("createPhotonWatcherHandlers triggers the pipeline and replies with a resul
 
   assert.equal(sends.length, 2);
   assert.equal(sends[0].to, "iMessage;+1234567890");
-  assert.match(sends[0].content, /Started DanceAgent AI job/);
-  assert.match(sends[1].content, /Completed DanceAgent AI job/);
+  assert.match(sends[0].content, /^\[DanceAgent AI\] Started job/);
+  assert.match(sends[1].content, /^\[DanceAgent AI\] Completed job/);
   assert.match(sends[1].content, /https:\/\/danceagent\.ai\/jobs\//);
 });
 
@@ -84,6 +84,27 @@ test("createPhotonWatcherHandlers ignores messages without a YouTube URL", async
     chatId: "iMessage;+1234567890",
     sender: "+1234567890",
     text: "hello there",
+  });
+
+  assert.equal(sends.length, 0);
+});
+
+test("createPhotonWatcherHandlers ignores messages marked as sent by me", async () => {
+  const sends: string[] = [];
+  const handlers = createPhotonWatcherHandlers({
+    jobQueue: new JobQueue(new JobStore()),
+    runProcess: async () => ({}),
+    sendMessage: async (_to, content) => {
+      sends.push(content);
+    },
+    appBaseUrl: "https://danceagent.ai",
+  });
+
+  await handlers.onDirectMessage({
+    chatId: "iMessage;+1234567890",
+    sender: "+1234567890",
+    text: "Do this dance: https://youtu.be/dQw4w9WgXcQ",
+    isFromMe: true,
   });
 
   assert.equal(sends.length, 0);

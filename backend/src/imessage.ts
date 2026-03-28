@@ -11,6 +11,7 @@ export type PhotonMessage = {
   chatId?: string;
   sender: string;
   text: string | null;
+  isFromMe?: boolean;
 };
 
 export type PhotonWatcherEvents = {
@@ -48,6 +49,8 @@ export const buildPhotonResultUrl = (appBaseUrl: string, jobId: string) => {
   return `${appBaseUrl.replace(/\/$/, "")}/jobs/${jobId}`;
 };
 
+const BOT_PREFIX = "[DanceAgent AI]";
+
 export const createPhotonWatcherHandlers = ({
   jobQueue,
   runProcess,
@@ -61,6 +64,10 @@ export const createPhotonWatcherHandlers = ({
 }): PhotonWatcherEvents => {
   return {
     onDirectMessage: async (message) => {
+      if (message.isFromMe) {
+        return;
+      }
+
       const youtubeUrl = extractYoutubeUrlFromText(message.text);
 
       if (!youtubeUrl) {
@@ -71,17 +78,17 @@ export const createPhotonWatcherHandlers = ({
       const job = jobQueue.enqueue(youtubeUrl);
       const jobUrl = buildPhotonResultUrl(appBaseUrl, job.jobId);
 
-      await sendMessage(target, `Started DanceAgent AI job ${job.jobId}. Track it here: ${jobUrl}`);
+      await sendMessage(target, `${BOT_PREFIX} Started job ${job.jobId}. Track it here: ${jobUrl}`);
       jobQueue.markProcessing(job.jobId, "Triggered from iMessage");
 
       try {
         const result = await runProcess({ jobId: job.jobId, youtubeUrl });
         jobQueue.markCompleted(job.jobId, result, "Dance processing completed");
-        await sendMessage(target, `Completed DanceAgent AI job ${job.jobId}. Result: ${jobUrl}`);
+        await sendMessage(target, `${BOT_PREFIX} Completed job ${job.jobId}. Result: ${jobUrl}`);
       } catch (error) {
         const messageText = error instanceof Error ? error.message : "Unknown processing error";
         jobQueue.markFailed(job.jobId, messageText, "Dance processing failed");
-        await sendMessage(target, `DanceAgent AI job ${job.jobId} failed: ${messageText}`);
+        await sendMessage(target, `${BOT_PREFIX} Job ${job.jobId} failed: ${messageText}`);
       }
     },
     onError: (error) => {

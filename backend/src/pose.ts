@@ -37,6 +37,9 @@ export type PoseDependencies = {
   runPoseScript?: (framesDir: string, outputPath: string, fps: number) => Promise<PoseData>;
 };
 
+export const resolvePosePythonBin = (env: NodeJS.ProcessEnv = process.env) =>
+  env.POSE_PYTHON_BIN?.trim() || env.PYTHON_BIN?.trim() || "python3";
+
 const isPoseKeypoint = (value: unknown): value is PoseKeypoint => {
   if (!value || typeof value !== "object") {
     return false;
@@ -82,10 +85,34 @@ const readPoseJson = async (outputPath: string) => {
   return normalizePoseData(JSON.parse(payload));
 };
 
+export const formatPoseScriptError = (error: unknown) => {
+  if (!(error instanceof Error)) {
+    return "Pose extraction script failed";
+  }
+
+  const stderr = "stderr" in error && typeof error.stderr === "string" ? error.stderr : "";
+  const details = stderr.trim() || error.message;
+
+  if (details.includes("module 'mediapipe' has no attribute 'solutions'")) {
+    return [
+      "Pose extraction failed because this Python MediaPipe install only exposes the newer tasks API and does not include mediapipe.solutions.",
+      "Current project script expects the classic Pose solution API.",
+      "Recommended fix: run the backend with Python 3.11 or 3.12 in a virtual environment and reinstall mediapipe plus opencv-python there.",
+    ].join(" ");
+  }
+
+  return `Pose extraction script failed: ${details}`;
+};
+
 const defaultRunPoseScript = async (framesDir: string, outputPath: string, fps: number) => {
   const scriptPath = path.join(process.cwd(), "scripts", "extract_pose.py");
+  const pythonBin = resolvePosePythonBin();
 
-  await execFileAsync("python3", [scriptPath, "--frames-dir", framesDir, "--output", outputPath, "--fps", String(fps)]);
+  try {
+    await execFileAsync(pythonBin, [scriptPath, "--frames-dir", framesDir, "--output", outputPath, "--fps", String(fps)]);
+  } catch (error) {
+    throw new Error(formatPoseScriptError(error));
+  }
 
   return readPoseJson(outputPath);
 };

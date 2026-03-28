@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { extractPose } from "./pose.ts";
+import { extractPose, formatPoseScriptError, resolvePosePythonBin } from "./pose.ts";
 
 test("extractPose returns frames with normalized keypoints", async () => {
   const pose = await extractPose(
@@ -82,4 +82,36 @@ test("extractPose raises a typed error when the pose script yields no pose frame
       ),
     /Pose extraction returned no pose frames/,
   );
+});
+
+test("formatPoseScriptError surfaces a readable error for tasks-only MediaPipe installs", () => {
+  const message = formatPoseScriptError(
+    Object.assign(new Error("Command failed"), {
+      stderr: "AttributeError: module 'mediapipe' has no attribute 'solutions'",
+    }),
+  );
+
+  assert.match(message, /mediapipe\.solutions/);
+  assert.match(message, /Python 3\.11 or 3\.12/);
+});
+
+test("resolvePosePythonBin prefers a dedicated pose python env var", () => {
+  assert.equal(
+    resolvePosePythonBin({
+      POSE_PYTHON_BIN: "/tmp/dance-agent/.venv/bin/python",
+      PYTHON_BIN: "/usr/bin/python3",
+    } as NodeJS.ProcessEnv),
+    "/tmp/dance-agent/.venv/bin/python",
+  );
+});
+
+test("resolvePosePythonBin falls back to PYTHON_BIN and then python3", () => {
+  assert.equal(
+    resolvePosePythonBin({
+      PYTHON_BIN: "/usr/local/bin/python3.11",
+    } as NodeJS.ProcessEnv),
+    "/usr/local/bin/python3.11",
+  );
+
+  assert.equal(resolvePosePythonBin({} as NodeJS.ProcessEnv), "python3");
 });

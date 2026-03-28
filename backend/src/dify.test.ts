@@ -44,19 +44,39 @@ test("buildDifyWorkflowRequest includes Dify workflow inputs and config", () => 
 
   assert.equal(body.response_mode, "blocking");
   assert.equal(body.user, "dance-agent-ai");
-  assert.deepEqual(body.inputs.video_metadata, {
+  assert.equal(body.inputs.video_metadata, JSON.stringify({
     title: "Studio Session",
     durationSeconds: 94,
     uploader: "Dance Lab",
     webpageUrl: "https://www.youtube.com/watch?v=abc123",
-  });
-  assert.deepEqual(body.inputs.similar_memories, [
+  }));
+  assert.equal(body.inputs.similar_memories, JSON.stringify([
     {
       youtubeUrl: "https://www.youtube.com/watch?v=xyz789",
       style: "hip-hop",
       tempo: 122,
     },
-  ]);
+  ]));
+  assert.equal("reasoning_model" in body.inputs, false);
+});
+
+test("buildDifyWorkflowRequest tolerates Dify base URLs that already include /v1", () => {
+  const request = buildDifyWorkflowRequest(
+    {
+      title: "Studio Session",
+      durationSeconds: 94,
+      uploader: "Dance Lab",
+      webpageUrl: "https://www.youtube.com/watch?v=abc123",
+    },
+    [],
+    {
+      baseUrl: "https://api.dify.ai/v1",
+      apiKey: "dify-secret",
+      user: "dance-agent-ai",
+    },
+  );
+
+  assert.equal(request.url, "https://api.dify.ai/v1/workflows/run");
 });
 
 test("parseAnalysisResponse accepts strict dance analysis JSON", () => {

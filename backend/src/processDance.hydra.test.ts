@@ -5,6 +5,7 @@ import { processDance } from "./processDance.ts";
 
 test("processDance recalls similar dances before analysis and stores the result", async () => {
   const calls: string[] = [];
+  const logs: string[] = [];
 
   const result = await processDance(
     {
@@ -108,6 +109,14 @@ test("processDance recalls similar dances before analysis and stores the result"
           failedCount: 0,
         };
       },
+      logger: {
+        info: (message) => {
+          logs.push(message);
+        },
+        error: (message) => {
+          logs.push(message);
+        },
+      },
     },
   );
 
@@ -115,6 +124,23 @@ test("processDance recalls similar dances before analysis and stores the result"
     "recall:Studio Session Dance Lab 94 BPM",
     "analyze:1",
     "save:hip-hop:122",
+  ]);
+  assert.deepEqual(logs, [
+    "[DanceAgent AI][job_123] Validating YouTube URL",
+    "[DanceAgent AI][job_123] Downloading YouTube video",
+    "[DanceAgent AI][job_123] YouTube download complete: Studio Session",
+    "[DanceAgent AI][job_123] Loading HydraDB configuration",
+    "[DanceAgent AI][job_123] Looking up similar dances in HydraDB",
+    "[DanceAgent AI][job_123] HydraDB recall complete: 1 similar dances",
+    "[DanceAgent AI][job_123] Sending metadata to Dify for analysis",
+    "[DanceAgent AI][job_123] Dify analysis complete: style=hip-hop tempo=122",
+    "[DanceAgent AI][job_123] Extracting pose with MediaPipe",
+    "[DanceAgent AI][job_123] Pose extraction complete: 1 frames",
+    "[DanceAgent AI][job_123] Mapping pose data to Mixamo motion",
+    "[DanceAgent AI][job_123] Motion mapping complete: 1 frames",
+    "[DanceAgent AI][job_123] Saving dance memory to HydraDB",
+    "[DanceAgent AI][job_123] HydraDB save complete",
+    "[DanceAgent AI][job_123] Dance processing complete",
   ]);
   assert.equal(result.similarMemories[0].youtubeUrl, "https://www.youtube.com/watch?v=xyz789");
   assert.equal(result.memory.success, true);
