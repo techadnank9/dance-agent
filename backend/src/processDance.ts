@@ -2,6 +2,8 @@ import path from "node:path";
 
 import { buildAnalysisConfig, requestDanceAnalysis } from "./dify.ts";
 import { getSimilarDance, loadHydraConfig, saveDanceMemory } from "./hydra.ts";
+import { extractPose } from "./pose.ts";
+import { mapPoseToMixamoMotion } from "./services/motionMapping.ts";
 import { createYoutubeDownloadJob, downloadYoutubeVideo, validateYouTubeUrl } from "./services/youtube.ts";
 
 export type ProcessDanceInput = {
@@ -17,6 +19,8 @@ export type ProcessDanceDependencies = {
   saveDanceMemory?: typeof saveDanceMemory;
   loadHydraConfig?: typeof loadHydraConfig;
   buildAnalysisConfig?: typeof buildAnalysisConfig;
+  extractPose?: typeof extractPose;
+  mapPoseToMixamoMotion?: typeof mapPoseToMixamoMotion;
 };
 
 export const processDance = async (
@@ -30,6 +34,8 @@ export const processDance = async (
   const saveMemory = dependencies.saveDanceMemory ?? saveDanceMemory;
   const readHydraConfig = dependencies.loadHydraConfig ?? loadHydraConfig;
   const readAnalysisConfig = dependencies.buildAnalysisConfig ?? buildAnalysisConfig;
+  const detectPose = dependencies.extractPose ?? extractPose;
+  const mapMotion = dependencies.mapPoseToMixamoMotion ?? mapPoseToMixamoMotion;
 
   if (!validate(youtubeUrl)) {
     throw new Error("Invalid YouTube URL");
@@ -57,15 +63,17 @@ export const processDance = async (
     analysisMemories,
     readAnalysisConfig(),
   );
+  const pose = await detectPose({
+    videoFile: result.paths.videoFile,
+    workspaceDir,
+  });
+  const motion = mapMotion(pose);
   const memory = await saveMemory(
     {
       youtubeUrl,
       style: analysis.style,
       tempo: analysis.tempo,
-      motionData: {
-        workspaceDir,
-        videoFile: result.paths.videoFile,
-      },
+      motionData: motion,
     },
     hydraConfig,
   );
@@ -78,6 +86,8 @@ export const processDance = async (
     paths: result.paths,
     similarMemories,
     analysis,
+    pose,
+    motion,
     memory,
   };
 };

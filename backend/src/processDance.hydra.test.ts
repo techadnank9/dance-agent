@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import path from "node:path";
 import test from "node:test";
 
 import { processDance } from "./processDance.ts";
@@ -63,14 +62,35 @@ test("processDance recalls similar dances before analysis and stores the result"
           suggestedTags: ["hip-hop", "fast"],
         };
       },
+      extractPose: async () => ({
+        fps: 24,
+        frames: [
+          {
+            timestampMs: 0,
+            keypoints: [],
+          },
+        ],
+      }),
+      mapPoseToMixamoMotion: () => ({
+        fps: 24,
+        frames: [
+          {
+            mixamorigHips: { rotation: [0, 0, 0] },
+            mixamorigSpine: { rotation: [0, 0, 0] },
+            mixamorigLeftArm: { rotation: [0, 0, 0] },
+            mixamorigRightArm: { rotation: [0, 0, 0] },
+            mixamorigLeftForeArm: { rotation: [0, 0, 0] },
+            mixamorigRightForeArm: { rotation: [0, 0, 0] },
+            mixamorigLeftUpLeg: { rotation: [0, 0, 0] },
+            mixamorigRightUpLeg: { rotation: [0, 0, 0] },
+          },
+        ],
+      }),
       saveDanceMemory: async (input) => {
         calls.push(`save:${input.style}:${input.tempo}`);
 
         assert.equal(input.youtubeUrl, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-        assert.deepEqual(input.motionData, {
-          workspaceDir: path.join(process.cwd(), "tmp", "jobs", "job_123"),
-          videoFile: "/tmp/jobs/job_123/abc123.mp4",
-        });
+        assert.equal((input.motionData as { fps: number }).fps, 24);
 
         return {
           success: true,
