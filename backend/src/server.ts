@@ -1,8 +1,10 @@
+import "dotenv/config";
 import http from "node:http";
 import express from "express";
 import { config } from "./config.ts";
 import { JobQueue } from "./jobs/jobQueue.ts";
 import { JobStore } from "./jobs/jobStore.ts";
+import { startPhotonWatcher } from "./imessage.ts";
 import { processDance } from "./processDance.ts";
 import { createJobsRouter } from "./routes/jobs.ts";
 import { createProcessRouter } from "./routes/process.ts";
@@ -13,6 +15,18 @@ export const createServerContext = () => {
   const jobStore = new JobStore();
   const jobQueue = new JobQueue(jobStore);
 
+  app.use((req, res, next) => {
+    res.header("Access-Control-Allow-Origin", "*");
+    res.header("Access-Control-Allow-Headers", "Content-Type");
+    res.header("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+
+    if (req.method === "OPTIONS") {
+      res.sendStatus(204);
+      return;
+    }
+
+    next();
+  });
   app.use(express.json());
 
   app.get("/health", (_req, res) => {
@@ -45,6 +59,13 @@ const start = () => {
 
   server.listen(config.port, () => {
     process.stdout.write("DanceAgent AI backend listening\n");
+  });
+
+  void startPhotonWatcher({
+    jobQueue: context.jobQueue,
+    runProcess: processDance,
+  }).catch((error) => {
+    process.stderr.write(`Photon startup failed: ${error instanceof Error ? error.message : "Unknown Photon error"}\n`);
   });
 };
 

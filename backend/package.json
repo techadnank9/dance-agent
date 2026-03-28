@@ -8,6 +8,8 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@photon-ai/imessage-kit": "^2.1.2",
+    "dotenv": "^16.6.1",
     "express": "^5.1.0",
     "ws": "^8.20.0"
   },
